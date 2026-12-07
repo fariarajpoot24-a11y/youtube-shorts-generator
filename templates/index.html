@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI YouTube Shorts Generator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<div class="aurora" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>
+    <h1>AI YouTube Shorts Generator</h1>
+  </div>
+  <div class="pills" id="envPills" aria-live="polite"></div>
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button class="tab active" data-tab="studio" role="tab">Studio</button>
+    <button class="tab" data-tab="library" role="tab">Library</button>
+    <button class="tab" data-tab="settings" role="tab">Settings</button>
+  </nav>
+</header>
+
+<div class="error-banner" id="errorBanner" hidden role="alert">
+  <strong id="errorTitle"></strong>
+  <span id="errorHint"></span>
+  <button class="icon-btn" id="errorClose" aria-label="Dismiss">&times;</button>
+</div>
+
+<main>
+<!-- ============================ STUDIO ============================ -->
+<section class="view active" id="view-studio">
+  <div class="studio-grid">
+    <div class="col-left">
+      <div class="card">
+        <h2>Create a Short</h2>
+        <p class="muted">Enter one topic. The app writes the script, records the voiceover, picks stock footage and renders the video.</p>
+        <label class="field">
+          <span>Topic</span>
+          <input type="text" id="topic" maxlength="200" placeholder="How to earn money online" autocomplete="off">
+        </label>
+        <div class="row">
+          <button class="btn primary" id="generateBtn">Generate Short</button>
+          <button class="chip" id="exampleBtn" type="button">Try: How to earn money online</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Live generation logs</h2>
+          <span class="badge" id="jobStatus">Idle</span>
+        </div>
+        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressWrap">
+          <div class="bar" id="progressBar"></div>
+        </div>
+        <div class="progress-meta"><span id="stageLabel">Waiting for a topic</span><span id="progressPct">0%</span></div>
+        <ol class="stages" id="stageList"></ol>
+        <div class="terminal" id="terminal" aria-live="polite">
+          <div class="line dim">Logs from the backend will appear here.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-right">
+      <div class="card preview-card">
+        <div class="card-head">
+          <h2>Video preview</h2>
+          <span class="badge" id="previewStatus">No video yet</span>
+        </div>
+        <div class="phone">
+          <div class="phone-screen" id="phoneScreen">
+            <p class="phone-empty" id="phoneEmpty">Your Short will play here</p>
+            <video id="player" controls playsinline hidden></video>
+          </div>
+        </div>
+        <dl class="facts" id="facts" hidden>
+          <div><dt>Duration</dt><dd id="factDuration">-</dd></div>
+          <div><dt>Size</dt><dd id="factSize">-</dd></div>
+          <div><dt>Resolution</dt><dd id="factRes">-</dd></div>
+        </dl>
+        <div class="row" id="resultActions" hidden>
+          <a class="btn primary" id="downloadBtn" href="#" download>Download MP4</a>
+          <button class="btn ghost" id="uploadYtBtn" type="button">Upload to YouTube (optional)</button>
+        </div>
+        <p class="muted small" id="ytResult" hidden></p>
+      </div>
+
+      <div class="card" id="metaCard" hidden>
+        <h2>Generated content</h2>
+        <div class="meta-block"><div class="meta-label">Title <button class="copy" data-copy="metaTitle">Copy</button></div><p id="metaTitle"></p></div>
+        <div class="meta-block"><div class="meta-label">Description <button class="copy" data-copy="metaDesc">Copy</button></div><p id="metaDesc" class="pre"></p></div>
+        <div class="meta-block"><div class="meta-label">Tags <button class="copy" data-copy="metaTagsText">Copy</button></div><div id="metaTags" class="tags"></div><span id="metaTagsText" hidden></span></div>
+        <div class="meta-block"><div class="meta-label">Narration script <button class="copy" data-copy="metaScript">Copy</button></div><p id="metaScript" class="script"></p></div>
+        <div class="meta-block"><div class="meta-label">Footage keywords</div><p id="metaKeywords" class="muted"></p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ LIBRARY ============================ -->
+<section class="view" id="view-library">
+  <div class="card">
+    <div class="card-head"><h2>Storage</h2><button class="btn ghost small" id="refreshStorage">Refresh</button></div>
+    <div class="storage">
+      <div class="storage-bar"><div id="stShortsBar"></div><div id="stCacheBar"></div></div>
+      <div class="storage-legend">
+        <span><i class="dot a"></i>Shorts <b id="stShorts">-</b></span>
+        <span><i class="dot b"></i>Cache <b id="stCache">-</b></span>
+        <span>Total used <b id="stTotal">-</b></span>
+        <span>Disk free <b id="stFree">-</b></span>
+      </div>
+    </div>
+    <div class="row">
+      <button class="btn ghost" id="clearCacheBtn">Clear Cache</button>
+      <button class="btn danger" id="clearShortsBtn">Clear Shorts</button>
+    </div>
+    <p class="muted small">Clear Cache removes temporary files only. Your finished videos are never deleted by it.</p>
+  </div>
+
+  <div class="card">
+    <h2>Generated Shorts</h2>
+    <div class="library" id="library"><p class="muted">No Shorts yet. Generate one in the Studio.</p></div>
+  </div>
+</section>
+
+<!-- ============================ SETTINGS ============================ -->
+<section class="view" id="view-settings">
+  <div class="settings-grid">
+
+    <div class="card">
+      <h2>AI settings</h2>
+      <label class="field"><span>Ollama base URL</span><input type="text" data-key="ollama_url" spellcheck="false"></label>
+      <label class="field"><span>Ollama model name</span><input type="text" data-key="ollama_model" spellcheck="false"></label>
+      <div class="row"><button class="btn ghost" id="testOllama">Test connection</button><span class="test-result" id="ollamaResult"></span></div>
+    </div>
+
+    <div class="card">
+      <h2>Voice settings</h2>
+      <label class="field"><span>Text-to-speech engine</span>
+        <select data-key="tts_engine"><option value="piper">Piper (local, default)</option><option value="elevenlabs">ElevenLabs (optional)</option></select></label>
+      <div id="piperFields">
+        <label class="field"><span>Piper voice</span><select data-key="piper_voice" id="piperVoice"><option value="">Automatic (first voice found)</option></select></label>
+        <label class="field"><span>Piper model path (optional, overrides the voice above)</span><input type="text" data-key="piper_model_path" placeholder="C:\path\to\en_US-lessac-medium.onnx" spellcheck="false"></label>
+      </div>
+      <div id="elevenFields" hidden>
+        <label class="field"><span>ElevenLabs API key</span><input type="password" data-key="elevenlabs_api_key" autocomplete="off" placeholder="Stored only in this browser"></label>
+        <label class="field"><span>ElevenLabs voice</span><select data-key="elevenlabs_voice_id" id="elevenVoice"></select></label>
+      </div>
+    </div>
+
+    <div class="card wide">
+      <h2>Caption settings</h2>
+      <div class="caption-layout">
+        <div class="form-cols">
+          <label class="field"><span>Theme</span>
+            <select data-key="caption_theme" id="captionTheme">
+              <option value="classic">Classic navy</option><option value="neon">Neon violet</option>
+              <option value="sunny">Bold yellow</option><option value="ember">Ember</option>
+              <option value="clean">Outline only</option><option value="custom">Custom</option>
+            </select></label>
+          <label class="field"><span>Font family</span><input type="text" data-key="caption_font" list="fontList" spellcheck="false"></label>
+          <datalist id="fontList"><option>Arial</option><option>Segoe UI</option><option>Impact</option><option>Verdana</option><option>Trebuchet MS</option><option>Georgia</option><option>Tahoma</option><option>Bahnschrift</option><option>Calibri</option><option>Comic Sans MS</option></datalist>
+          <label class="field"><span>Font size <output data-out="caption_font_size"></output></span><input type="range" min="30" max="120" step="2" data-key="caption_font_size"></label>
+          <label class="field"><span>Animation</span>
+            <select data-key="caption_animation"><option value="pop">Pop</option><option value="typewriter">Typewriter</option><option value="slide-up">Slide-up</option></select></label>
+          <label class="field"><span>Position</span>
+            <select data-key="caption_position"><option value="lower">Lower third</option><option value="center">Center</option><option value="upper">Upper</option></select></label>
+          <label class="field color"><span>Text color</span><input type="color" data-key="caption_text_color"></label>
+          <label class="field color"><span>Box background</span><input type="color" data-key="caption_box_color"></label>
+          <label class="field color"><span>Border color</span><input type="color" data-key="caption_border_color"></label>
+          <label class="field"><span>Box opacity <output data-out="caption_box_opacity"></output>%</span><input type="range" min="0" max="100" step="5" data-key="caption_box_opacity"></label>
+          <label class="field"><span>Border width <output data-out="caption_border_width"></output>px</span><input type="range" min="0" max="12" step="1" data-key="caption_border_width"></label>
+          <label class="field"><span>Corner radius <output data-out="caption_radius"></output>px</span><input type="range" min="0" max="60" step="2" data-key="caption_radius"></label>
+        </div>
+        <div class="cap-preview-wrap">
+          <div class="cap-preview" id="capPreview"><div class="cap-box" id="capBox"><span id="capText">Did you know?</span></div></div>
+          <button class="btn ghost small" id="replayCap" type="button">Replay animation</button>
+          <p class="muted small">Approximate preview. The video uses the same colors, font, size, radius and animation.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Video settings</h2>
+      <label class="field"><span>Transition style</span>
+        <select data-key="transition">
+          <option value="fade">Fade</option><option value="fadeblack">Fade through black</option><option value="dissolve">Dissolve</option>
+          <option value="wipeleft">Wipe left</option><option value="wiperight">Wipe right</option>
+          <option value="slideleft">Slide left</option><option value="slideright">Slide right</option>
+          <option value="smoothleft">Smooth left</option><option value="circleopen">Circle open</option><option value="radial">Radial</option>
+          <option value="random">Random mix</option><option value="none">None (hard cut)</option>
+        </select></label>
+      <label class="field"><span>Transition duration <output data-out="transition_duration"></output>s</span><input type="range" min="0.2" max="1.5" step="0.1" data-key="transition_duration"></label>
+      <label class="field"><span>Video quality</span>
+        <select data-key="quality"><option value="low">Fast (smaller file)</option><option value="medium">Balanced</option><option value="high">High quality (slower)</option></select></label>
+      <label class="field"><span>Aspect ratio</span>
+        <select data-key="aspect_ratio"><option value="9:16">9:16 vertical, 1080 x 1920 (Shorts)</option><option value="1:1">1:1 square, 1080 x 1080</option><option value="16:9">16:9 landscape, 1920 x 1080</option></select></label>
+    </div>
+
+    <div class="card">
+      <h2>YouTube settings <span class="tag-optional">optional</span></h2>
+      <p class="muted small" id="ytStatusText">Checking connection...</p>
+      <div class="row">
+        <button class="btn ghost" id="ytConnect">Connect YouTube</button>
+        <button class="btn ghost" id="ytDisconnect" hidden>Disconnect</button>
+      </div>
+      <label class="field"><span>Privacy</span><select data-key="youtube_privacy"><option value="private">Private</option><option value="public">Public</option></select></label>
+      <label class="field"><span>Schedule upload (leave empty to publish now)</span><input type="datetime-local" data-key="youtube_schedule"></label>
+      <p class="muted small">Scheduled uploads are saved as private and switch to public at the chosen time.</p>
+    </div>
+
+  </div>
+  <div class="row settings-actions">
+    <span class="muted small">Settings are saved automatically in this browser.</span>
+    <button class="btn ghost" id="resetSettings">Reset to defaults</button>
+  </div>
+</section>
+</main>
+
+<dialog id="confirmDialog">
+  <form method="dialog">
+    <h3 id="confirmTitle">Are you sure?</h3>
+    <p id="confirmText" class="muted"></p>
+    <div class="row end"><button class="btn ghost" value="cancel">Cancel</button><button class="btn danger" value="ok" id="confirmOk">Delete</button></div>
+  </form>
+</dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
